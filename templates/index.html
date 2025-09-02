@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Analizador de Oraciones</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-pink-100 min-h-screen flex justify-center items-start py-10 font-sans">
+
+    <div class="flex w-full max-w-7xl gap-6 px-4">
+        <!-- Contenido principal -->
+        <main class="flex-1 bg-white rounded-2xl shadow-xl p-8">
+            <h1 class="text-3xl text-pink-700 font-bold mb-6 text-center">🌸 Analizador de Oraciones 🌸</h1>
+
+            <form method="POST" class="space-y-4">
+                <label for="frase" class="block text-pink-700 font-semibold">Ingresa una oración:</label>
+                <input type="text" id="frase" name="frase"
+                    class="w-full p-3 border border-pink-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                    required>
+
+                <div class="flex gap-3">
+                    <button type="submit"
+                        class="bg-pink-500 hover:bg-pink-600 text-white py-2 px-6 rounded-lg font-semibold transition-all">
+                        Analizar
+                    </button>
+                    <button type="button" onclick="insertarEjemplo()"
+                        class="bg-purple-500 hover:bg-purple-600 text-white py-2 px-6 rounded-lg font-semibold transition-all">
+                        Usar ejemplo aleatorio
+                    </button>
+                </div>
+            </form>
+
+            {% if resultado %}
+            <div class="mt-8 space-y-6">
+                {% if resultado.tokens %}
+                <div class="bg-pink-50 rounded-lg p-4 border-l-4 border-pink-400 shadow-sm">
+                    <h2 class="text-xl font-bold text-pink-700 mb-2">📌 Tokens encontrados:</h2>
+                    <ul class="grid grid-cols-2 md:grid-cols-3 gap-2 text-gray-800 text-sm">
+                        {% for token in resultado.tokens %}
+                        <li class="bg-white rounded-md px-3 py-1 shadow border border-pink-200">{{ token }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                {% if resultado.valido %}
+                <div class="bg-green-50 rounded-lg p-5 border-l-4 border-green-400 shadow-sm">
+                    <h2 class="text-xl font-bold text-green-600 mb-2">✅ Análisis válido</h2>
+
+                    <div class="bg-white rounded-md shadow p-4 mb-4 border border-pink-200">
+                        <h3 class="text-lg font-semibold text-pink-700 mb-1">🌺 Significado implícito:</h3>
+                        <p class="text-gray-800">{{ resultado.significado }}</p>
+                    </div>
+
+                    <div class="bg-white rounded-md shadow p-4 border border-pink-200">
+                        <h3 class="text-lg font-semibold text-pink-700 mb-2">🌳 Árbol sintáctico:</h3>
+                        <img src="{{ url_for('static', filename='arbol.png') }}" alt="Árbol sintáctico"
+                            class="mx-auto w-90 border rounded-lg shadow-md" />
+                    </div>
+                </div>
+                {% else %}
+                <div class="bg-red-50 rounded-lg p-5 border-l-4 border-red-400 shadow-sm">
+                    <h2 class="text-xl font-bold text-red-600 mb-2">❌ Error de análisis</h2>
+                    {% if resultado.error_lexico and resultado.error_lexico|length > 0 %}
+                    <div class="bg-red-50 rounded-lg p-4 border border-red-300 mt-4">
+                        <h3 class="text-red-600 font-bold mb-2">🔤 Errores léxicos:</h3>
+                        <ul class="list-disc pl-5 text-red-700 text-sm space-y-1">
+                            {% for error in resultado.error_lexico %}
+                            <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                    {% if resultado.error_sintactico %}
+                    <p class="text-red-500 font-medium">🧩 Sintáctico: {{ resultado.error_sintactico }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if resultado.errores_semanticos %}
+                <div class="bg-yellow-50 rounded-lg p-5 border-l-4 border-yellow-400 shadow-sm">
+                    <h2 class="text-xl font-bold text-yellow-600">⚠️ Errores semánticos detectados:</h2>
+                    <ul class="list-disc pl-6 text-yellow-800 mt-2 text-sm">
+                        {% for e in resultado.errores_semanticos %}
+                        <li>{{ e }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </main>
+
+        <!-- Aside derecho: Diccionario -->
+        <aside class="w-80 bg-white rounded-2xl shadow-xl p-6 h-fit">
+            <h2 class="text-2xl font-bold text-pink-700 mb-4">📖 Diccionario</h2>
+            <div id="accordion" class="space-y-2">
+                {% for tipo, palabras in diccionario.items() %}
+                <div class="border rounded-lg overflow-hidden">
+                    <button type="button"
+                        class="w-full px-4 py-2 bg-pink-200 hover:bg-pink-300 text-left font-semibold text-pink-900"
+                        onclick="toggleAccordion('{{ tipo }}')">
+                        {{ tipo }}
+                    </button>
+                    <div id="panel-{{ tipo }}" class="hidden px-4 py-2 bg-pink-50 text-sm">
+                        <ul class="list-disc pl-5 text-gray-800">
+                            {% for palabra in palabras.keys() %}
+                            <li>{{ palabra }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        function toggleAccordion(id) {
+            const panel = document.getElementById('panel-' + id);
+            panel.classList.toggle('hidden');
+        }
+
+        function insertarEjemplo() {
+            fetch("/frase-ejemplo")
+                .then(response => response.json())
+                .then(data => {
+                    if (data.frase) {
+                        document.getElementById("frase").value = data.frase;
+                    } else {
+                        alert("No se pudo obtener una frase de ejemplo.");
+                    }
+                })
+                .catch(err => {
+                    alert("Error al obtener frase: " + err);
+                });
+        }
+    </script>
+</body>
+
+</html>
